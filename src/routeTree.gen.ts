@@ -15,6 +15,7 @@ import { Route as AuthDashboardRouteImport } from './routes/_auth.dashboard'
 import { Route as AuthDashboardIndexRouteImport } from './routes/_auth.dashboard.index'
 import { Route as AuthDashboardSummaryRouteImport } from './routes/_auth.dashboard.summary'
 import { Route as AuthDashboardSettingsRouteImport } from './routes/_auth.dashboard.settings'
+import { Route as AuthDashboardProductsRouteImport } from './routes/_auth.dashboard.products'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
@@ -45,16 +46,23 @@ const AuthDashboardSettingsRoute = AuthDashboardSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthDashboardRoute,
 } as any)
+const AuthDashboardProductsRoute = AuthDashboardProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AuthDashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof AuthDashboardRouteWithChildren
+  '/dashboard/products': typeof AuthDashboardProductsRoute
   '/dashboard/settings': typeof AuthDashboardSettingsRoute
   '/dashboard/summary': typeof AuthDashboardSummaryRoute
   '/dashboard/': typeof AuthDashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard/products': typeof AuthDashboardProductsRoute
   '/dashboard/settings': typeof AuthDashboardSettingsRoute
   '/dashboard/summary': typeof AuthDashboardSummaryRoute
   '/dashboard': typeof AuthDashboardIndexRoute
@@ -64,6 +72,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteWithChildren
   '/_auth/dashboard': typeof AuthDashboardRouteWithChildren
+  '/_auth/dashboard/products': typeof AuthDashboardProductsRoute
   '/_auth/dashboard/settings': typeof AuthDashboardSettingsRoute
   '/_auth/dashboard/summary': typeof AuthDashboardSummaryRoute
   '/_auth/dashboard/': typeof AuthDashboardIndexRoute
@@ -73,16 +82,23 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboard'
+    | '/dashboard/products'
     | '/dashboard/settings'
     | '/dashboard/summary'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard/settings' | '/dashboard/summary' | '/dashboard'
+  to:
+    | '/'
+    | '/dashboard/products'
+    | '/dashboard/settings'
+    | '/dashboard/summary'
+    | '/dashboard'
   id:
     | '__root__'
     | '/'
     | '/_auth'
     | '/_auth/dashboard'
+    | '/_auth/dashboard/products'
     | '/_auth/dashboard/settings'
     | '/_auth/dashboard/summary'
     | '/_auth/dashboard/'
@@ -137,16 +153,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthDashboardSettingsRouteImport
       parentRoute: typeof AuthDashboardRoute
     }
+    '/_auth/dashboard/products': {
+      id: '/_auth/dashboard/products'
+      path: '/products'
+      fullPath: '/dashboard/products'
+      preLoaderRoute: typeof AuthDashboardProductsRouteImport
+      parentRoute: typeof AuthDashboardRoute
+    }
   }
 }
 
 interface AuthDashboardRouteChildren {
+  AuthDashboardProductsRoute: typeof AuthDashboardProductsRoute
   AuthDashboardSettingsRoute: typeof AuthDashboardSettingsRoute
   AuthDashboardSummaryRoute: typeof AuthDashboardSummaryRoute
   AuthDashboardIndexRoute: typeof AuthDashboardIndexRoute
 }
 
 const AuthDashboardRouteChildren: AuthDashboardRouteChildren = {
+  AuthDashboardProductsRoute: AuthDashboardProductsRoute,
   AuthDashboardSettingsRoute: AuthDashboardSettingsRoute,
   AuthDashboardSummaryRoute: AuthDashboardSummaryRoute,
   AuthDashboardIndexRoute: AuthDashboardIndexRoute,
