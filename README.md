@@ -1,301 +1,195 @@
-Welcome to your new TanStack app! 
+# TanStack Router: A New Paradigm for Type-Safe Routing
 
-# Getting Started
+## Problems with Traditional Routing Systems
 
-To run this application:
+### 1. Lack of Type Safety in Search Parameters
+
+Most frontend routers (React Router, Next.js, etc.) treat search parameters as simple strings without type inference:
+
+```typescript
+// React Router example
+const [searchParams] = useSearchParams();
+const page = searchParams.get('page'); // string | null
+const limit = searchParams.get('limit'); // string | null
+
+// Manual parsing and validation required every time
+const pageNumber = page ? parseInt(String(page)) : 1;
+const limitNumber = limit ? parseInt(String(limit)) : 10;
+```
+
+### 2. No Type Inference for Navigation
+
+```typescript
+// Next.js Link - no type checking for query parameters
+<Link href={{
+  pathname: '/products',
+  query: {
+    categroy: 'electronics', // Typo! No TypeScript error
+    minPrice: '100', // String instead of number - no error
+    invalidParam: 'test' // Extra param - no error
+  }
+}}>
+  View Products
+</Link>
+
+// Next.js useRouter - same issues
+const router = useRouter();
+router.push({
+  pathname: '/products',
+  query: {
+    page: 'abc', // Invalid value - no compile-time error
+    limit: -10, // Invalid range - no validation
+  }
+});
+
+// React Router - no better
+navigate('/products?page=abc&limit=-10'); // All errors at runtime
+```
+
+### 3. Runtime Error Risks
+
+- **Type Mismatches**: Strings passed where numbers are expected, causing NaN errors
+- **Missing Required Parameters**: Not detectable at compile time
+- **Invalid Value Ranges**: Negative page numbers, limit values <= 0
+- **Bugs from Typos**: Mistakes like `categroy` vs `category` that IDE doesn't catch
+
+### 4. Reduced Developer Productivity
+
+```typescript
+// Repetitive boilerplate code
+function useProductFilters() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Same parsing logic written repeatedly
+  const filters = {
+    category: searchParams.get('category') || 'all',
+    minPrice: Number(searchParams.get('minPrice')) || 0,
+    maxPrice: Number(searchParams.get('maxPrice')) || Infinity,
+    sortBy: searchParams.get('sortBy') || 'name',
+    // ... more parameters
+  };
+
+  // Manual validation every time
+  if (filters.minPrice < 0) filters.minPrice = 0;
+  if (filters.maxPrice < filters.minPrice) {
+    filters.maxPrice = filters.minPrice;
+  }
+
+  return filters;
+}
+```
+
+## TanStack Router's Solution
+
+### 1. Schema-Based Type Definition with Zod
+
+```typescript
+import { createFileRoute } from '@tanstack/react-router';
+import { z } from 'zod';
+
+const productSearchSchema = z.object({
+  category: z.enum(['all', 'electronics', 'clothing']).default('all'),
+  minPrice: z.number().min(0).default(0),
+  maxPrice: z.number().min(0).optional(),
+  sortBy: z.enum(['name', 'price', 'rating']).default('name'),
+  page: z.number().int().positive().default(1),
+});
+
+export const Route = createFileRoute('/products')({
+  validateSearch: productSearchSchema,
+});
+```
+
+### 2. Perfect Type Inference and Autocompletion
+
+```typescript
+// Usage in components
+function ProductList() {
+  const { category, minPrice, maxPrice, sortBy, page } = Route.useSearch();
+  // All fields are correctly typed
+  // category: "all" | "electronics" | "clothing"
+  // minPrice: number
+  // maxPrice: number | undefined
+  // sortBy: "name" | "price" | "rating"
+  // page: number
+}
+```
+
+### 3. Type-Safe Navigation
+
+```typescript
+const navigate = useNavigate();
+
+// Compile error: typo 'alll' instead of 'all'
+navigate({
+  search: {
+    category: 'alll', // TypeScript error!
+  },
+});
+
+// Compile error: minPrice must be a number
+navigate({
+  search: {
+    minPrice: '100', // TypeScript error!
+  },
+});
+
+// Works correctly
+navigate({
+  search: {
+    category: 'electronics',
+    minPrice: 100,
+    page: 2,
+  },
+});
+```
+
+### 4. Automatic Serialization/Deserialization
+
+```typescript
+// URL: /products?category=electronics&minPrice=100&maxPrice=500&page=2
+
+// TanStack Router automatically handles:
+// 1. URL parsing
+// 2. Type conversion (string to number, boolean, etc.)
+// 3. Validation
+// 4. Default value application
+
+const search = Route.useSearch();
+// search is already parsed and validated
+console.log(typeof search.minPrice); // "number" (not string!)
+```
+
+## Conclusion
+
+TanStack Router transforms how we handle routing in modern web applications.
+
+By leveraging TypeScript's type system and Zod's schema validation, it eliminates entire categories of bugs that plague traditional routing solutions. No more runtime surprises from typos, type mismatches, or invalid parameters - everything is caught at compile time.
+
+The result is not just safer code, but a dramatically improved developer experience with full IDE support, autocompletion, and refactoring capabilities.
+
+## Getting Started
 
 ```bash
+# Install dependencies
 pnpm install
-pnpm start
+
+# Start development server
+pnpm dev
 ```
 
-# Building For Production
-
-To build this application for production:
-
-```bash
-pnpm build
-```
-
-## Testing
-
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
-
-```bash
-pnpm test
-```
-
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-
-## Linting & Formatting
-
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
-
-```bash
-pnpm lint
-pnpm format
-pnpm check
-```
-
-
-
-## Routing
-This project uses [TanStack Router](https://tanstack.com/router). The initial setup is a file based router. Which means that the routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add another a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you use the `<Outlet />` component.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { Outlet, createRootRoute } from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
-
-import { Link } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  component: () => (
-    <>
-      <header>
-        <nav>
-          <Link to="/">Home</Link>
-          <Link to="/about">About</Link>
-        </nav>
-      </header>
-      <Outlet />
-      <TanStackRouterDevtools />
-    </>
-  ),
-})
-```
-
-The `<TanStackRouterDevtools />` component is not required so you can remove it if you don't want it in your layout.
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-const peopleRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/people",
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json() as Promise<{
-      results: {
-        name: string;
-      }[];
-    }>;
-  },
-  component: () => {
-    const data = peopleRoute.useLoaderData();
-    return (
-      <ul>
-        {data.results.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
-    );
-  },
-});
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-### React-Query
-
-React-Query is an excellent addition or alternative to route loading and integrating it into you application is a breeze.
-
-First add your dependencies:
-
-```bash
-pnpm add @tanstack/react-query @tanstack/react-query-devtools
-```
-
-Next we'll need to create a query client and provider. We recommend putting those in `main.tsx`.
-
-```tsx
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-
-// ...
-
-const queryClient = new QueryClient();
-
-// ...
-
-if (!rootElement.innerHTML) {
-  const root = ReactDOM.createRoot(rootElement);
-
-  root.render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
-}
-```
-
-You can also add TanStack Query Devtools to the root route (optional).
-
-```tsx
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-
-const rootRoute = createRootRoute({
-  component: () => (
-    <>
-      <Outlet />
-      <ReactQueryDevtools buttonPosition="top-right" />
-      <TanStackRouterDevtools />
-    </>
-  ),
-});
-```
-
-Now you can use `useQuery` to fetch your data.
-
-```tsx
-import { useQuery } from "@tanstack/react-query";
-
-import "./App.css";
-
-function App() {
-  const { data } = useQuery({
-    queryKey: ["people"],
-    queryFn: () =>
-      fetch("https://swapi.dev/api/people")
-        .then((res) => res.json())
-        .then((data) => data.results as { name: string }[]),
-    initialData: [],
-  });
-
-  return (
-    <div>
-      <ul>
-        {data.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export default App;
-```
-
-You can find out everything you need to know on how to use React-Query in the [React-Query documentation](https://tanstack.com/query/latest/docs/framework/react/overview).
-
-## State Management
-
-Another common requirement for React applications is state management. There are many options for state management in React. TanStack Store provides a great starting point for your project.
-
-First you need to add TanStack Store as a dependency:
-
-```bash
-pnpm add @tanstack/store
-```
-
-Now let's create a simple counter in the `src/App.tsx` file as a demonstration.
-
-```tsx
-import { useStore } from "@tanstack/react-store";
-import { Store } from "@tanstack/store";
-import "./App.css";
-
-const countStore = new Store(0);
-
-function App() {
-  const count = useStore(countStore);
-  return (
-    <div>
-      <button onClick={() => countStore.setState((n) => n + 1)}>
-        Increment - {count}
-      </button>
-    </div>
-  );
-}
-
-export default App;
-```
-
-One of the many nice features of TanStack Store is the ability to derive state from other state. That derived state will update when the base state updates.
-
-Let's check this out by doubling the count using derived state.
-
-```tsx
-import { useStore } from "@tanstack/react-store";
-import { Store, Derived } from "@tanstack/store";
-import "./App.css";
-
-const countStore = new Store(0);
-
-const doubledStore = new Derived({
-  fn: () => countStore.state * 2,
-  deps: [countStore],
-});
-doubledStore.mount();
-
-function App() {
-  const count = useStore(countStore);
-  const doubledCount = useStore(doubledStore);
-
-  return (
-    <div>
-      <button onClick={() => countStore.setState((n) => n + 1)}>
-        Increment - {count}
-      </button>
-      <div>Doubled - {doubledCount}</div>
-    </div>
-  );
-}
-
-export default App;
-```
-
-We use the `Derived` class to create a new store that is derived from another store. The `Derived` class has a `mount` method that will start the derived store updating.
-
-Once we've created the derived store we can use it in the `App` component just like we would any other store using the `useStore` hook.
-
-You can find out everything you need to know on how to use TanStack Store in the [TanStack Store documentation](https://tanstack.com/store/latest).
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
+## Key Features
+
+- **100% Type-Safe Routing**: Routes, parameters, and search queries all type-checked
+- **File-Based Routing**: Intuitive folder structure
+- **Automatic Code Splitting**: Performance optimization
+- **Zod Integration**: Powerful schema validation
+- **Optimized Developer Experience**: Autocompletion, refactoring support
+
+## Tech Stack
+
+- React 19 + TypeScript
+- TanStack Router (file-based routing)
+- Vite (build tool)
+- Zod (schema validation)
+- Tailwind CSS v4 (styling)
